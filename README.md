@@ -68,12 +68,18 @@ Implements delta-time animation, held-arrow-key rotation, pointer dragging, and 
 
 [Source code](https://github.com/SSKCBROWN/cos452-chrisbrown/blob/main/week12/index.html)
 
+### [Week 13 — Blending & Transparency](https://sskcbrown.github.io/cos452-chrisbrown/week13/index.html)
+Explores alpha blending, quad draw order, additive blending, and depth masking on a rotating transparent 3D cube.
+
+[Source code](https://github.com/SSKCBROWN/cos452-chrisbrown/blob/main/week13/index.html)
+
 ## Technologies and skills
 
 - HTML5 Canvas, JavaScript, WebGL2, and GLSL ES 3.00
 - Vertex buffers, shader attributes, uniforms, and texture sampling
 - Transformation matrices, camera controls, perspective projection, and depth testing
 - Diffuse and specular lighting, frame-rate-independent animation, and interactive input
+- Alpha and additive blending, transparency, draw order, and depth masking
 
 ## Running locally
 
