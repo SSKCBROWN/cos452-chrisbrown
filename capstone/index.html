@@ -67,6 +67,7 @@
 
     // ---- Column-major mat4 helpers ----
     function translation(tx,ty,tz){ return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,tx,ty,tz,1]); }
+    function scaling(sx,sy,sz) { return new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,0,0,0,1]); }
     function rotationX(a){ const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]); }
     function rotationY(a){ const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]); }
     function perspective(fovy,aspect,near,far){ const f=1/Math.tan(fovy/2),nf=1/(near-far); return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]); }
@@ -78,13 +79,13 @@
         [-0.5,-0.5, 0.5],[0.5,-0.5, 0.5],[0.5,0.5, 0.5],[-0.5,0.5, 0.5],
       ];
       const faces = [
-        { idx:[4,5,6,7], n:[0,0,1],  c:[0.90,0.35,0.30] },
-        { idx:[1,0,3,2], n:[0,0,-1], c:[0.30,0.65,0.45] },
-        { idx:[5,1,2,6], n:[1,0,0],  c:[0.30,0.50,0.85] },
-        { idx:[0,4,7,3], n:[-1,0,0], c:[0.95,0.80,0.30] },
-        { idx:[7,6,2,3], n:[0,1,0],  c:[0.65,0.40,0.75] },
-        { idx:[0,1,5,4], n:[0,-1,0], c:[0.35,0.75,0.80] },
-      ];
+        { idx:[4,5,6,7], n:[0,0,1],  c:[0.45,0.45,0.50] },
+        { idx:[1,0,3,2], n:[0,0,-1], c:[0.45,0.45,0.50] },
+        { idx:[5,1,2,6], n:[1,0,0],  c:[0.45,0.45,0.50] },
+        { idx:[0,4,7,3], n:[-1,0,0], c:[0.45,0.45,0.50] },
+        { idx:[7,6,2,3], n:[0,1,0],  c:[0.45,0.45,0.50] },
+        { idx:[0,1,5,4], n:[0,-1,0], c:[0.45,0.45,0.50] },
+        ];
       const out = [];
       for (const f of faces) {
         const [a,b,c,d] = f.idx;
@@ -92,10 +93,44 @@
       }
       return new Float32Array(out);
     }
-
+    function makeCrystal() {
+        const p = [
+            [0,0.75,0],
+            [0,-0.75,0],
+            [0.45,0,0],
+            [0,0,0.45],
+            [-0.45,0,0],
+            [0,0,-0.45]
+        ];
+        const faces = [
+            { idx:[0,3,2], n:[1,0.6,1] },
+            { idx:[0,4,3], n:[-1,0.6,1] },
+            { idx:[0,5,4], n:[-1,0.6,-1] },
+            { idx:[0,2,5], n:[1,0.6,-1] },
+            
+            { idx:[1,2,3], n:[1,-0.6,1] },
+            { idx:[1,3,4], n:[-1,-0.6,1] },
+            { idx:[1,4,5], n:[-1,-0.6,-1] },
+            { idx:[1,5,2], n:[1,-0.6,-1] }
+        ];
+        
+        const color = [0.65,0.35,0.95];
+        const out = [];
+        
+        for (const f of faces) {
+            for (const i of f.idx) {
+                out.push(...p[i], ...f.n, ...color);
+            }
+        }
+        
+        return new Float32Array(out);
+    }
+    
     const program = createProgram(gl, vertexSource, fragmentSource);
 
-    const data = makeCube();
+    const cubeData = makeCube();
+    const crystalData = makeCrystal();
+    const data = new Float32Array([...cubeData, ...crystalData]);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -116,7 +151,7 @@
     gl.enable(gl.DEPTH_TEST);
 
     // ---- interaction state ----
-    let angleX = 0.4, angleY = 0.6;
+    let angleX = 0, angleY = 0.6;
     let last = null;
 
     const keys = {};
@@ -182,20 +217,28 @@
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, canvas.width, canvas.height);
 
-      const model = multiply(rotationY(angleY), rotationX(angleX));
+      const scene = multiply(rotationY(angleY), rotationX(angleX));
+      
       const aspect = canvas.width / canvas.height;
       const P = perspective(50 * Math.PI / 180, aspect, 0.1, 100);
-      const Vm = translation(0, 0, -3);
-      const mvp = multiply(multiply(P, Vm), model);
-
+      const V = multiply(translation(0,0,-4.5), rotationX(0.25));
+      const PV = multiply(P, V);
+      
+      const pedestalModel = multiply(translation(0,-0.75,0), scaling(1.5,0.3,1.5));
+      const crystalModel = multiply(translation(0,0.5,0), scene);
+      
       gl.useProgram(program);
-      gl.uniformMatrix4fv(uMVP, false, mvp);
-      gl.uniformMatrix4fv(uModel, false, model);
       gl.uniform3f(uLight, 0.5, 0.7, 1.0);
-
+      
       gl.clearColor(0.10, 0.12, 0.16, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(uMVP, false, multiply(PV, pedestalModel));
+      gl.uniformMatrix4fv(uModel, false, pedestalModel);
       gl.drawArrays(gl.TRIANGLES, 0, 36);
+
+      gl.uniformMatrix4fv(uMVP, false, multiply(PV, crystalModel));
+      gl.uniformMatrix4fv(uModel, false, crystalModel);
+      gl.drawArrays(gl.TRIANGLES, 36, 24);
 
       requestAnimationFrame(frame);
     }
