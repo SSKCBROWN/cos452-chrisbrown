@@ -73,6 +73,17 @@ Explores alpha blending, quad draw order, additive blending, and depth masking o
 
 [Source code](https://github.com/SSKCBROWN/cos452-chrisbrown/blob/main/week13/index.html)
 
+
+## Capstone Project
+
+### [Arcane Energy Core](https://sskcbrown.github.io/cos452-chrisbrown/capstone/)
+
+An interactive WebGL2 scene inspired by Arcane Automation, featuring a levitating crystal, a textured layered pedestal, an animated energy ring, and an independent orbit camera.
+
+Combines 3D geometry, transformations, depth testing, lighting, texturing, animation, interaction, and additive blending.
+
+[Project Documentation](capstone/README.md) | [Source Code](capstone/index.html)
+
 ## Technologies and skills
 
 - HTML5 Canvas, JavaScript, WebGL2, and GLSL ES 3.00

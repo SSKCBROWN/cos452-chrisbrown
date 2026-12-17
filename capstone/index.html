@@ -426,10 +426,6 @@ const ringModel = multiply(
       gl.uniform1f(uShininess, 8.0);
       gl.uniform1f(uSpecStrength, 0.10);
 
-      gl.uniform1i(uUseTexture, 0);
-      gl.uniform1f(uShininess, 8.0);
-      gl.uniform1f(uSpecStrength, 0.10);
-      
       gl.uniformMatrix4fv(uMVP, false, multiply(PV, baseModel));
       gl.uniformMatrix4fv(uModel, false, baseModel);
       gl.drawArrays(gl.TRIANGLES, 0, 36);
