@@ -7,10 +7,24 @@
   <style>
     html, body { height: 100%; margin: 0; }
     canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      color: #b5b5c5;
+      font: 14px Arial, sans-serif;
+      line-height: 1.6;
+      pointer-events: none; }
   </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <div id="controls">
+    <strong>Arcane Energy Core</strong><br>
+    Drag / Arrow Keys — Orbit<br>
+    Scroll / +/- — Zoom<br>
+    Space — Pause / Resume
+  </div>
   <script>
     const canvas = document.getElementById("gl-canvas");
     const gl = canvas.getContext("webgl2");
@@ -55,10 +69,12 @@ const fragmentSource = `#version 300 es
   uniform float u_specStrength;
   uniform sampler2D u_texture;
   uniform bool u_useTexture;
+  uniform bool u_energy;
 
   out vec4 outColor;
 
   void main() {
+  if (u_energy) { outColor = vec4(v_color, 0.65); return; }
     vec3 N = normalize(v_normal);
     vec3 L = normalize(u_lightDir);
     vec3 V = normalize(u_viewPos - v_worldPos);
@@ -73,9 +89,12 @@ const fragmentSource = `#version 300 es
       ? texture(u_texture, v_uv).rgb
       : v_color;
 
-    vec3 color = baseColor * (0.3 + 0.7 * diff)
-               + vec3(spec * u_specStrength);
+    vec3 fillDir = normalize(vec3(-0.8, 0.45, -1.0));
+    float fill = max(dot(N, fillDir), 0.0);
 
+    vec3 color = baseColor * (0.3 + 0.7 * diff + 0.35 * fill)
+    + vec3(spec * u_specStrength);
+    
     outColor = vec4(color, 1.0);
   }`;
 
@@ -169,11 +188,53 @@ const fragmentSource = `#version 300 es
         return new Float32Array(out);
     }
     
+    function makeRing() {
+      const out = [];
+      const segments = 48;
+      const inner = 0.65;
+      const outer = 0.70;
+      const color = [0.25,0.75,1.0];
+      
+      function vertex(radius, angle) {
+        out.push(
+          radius * Math.cos(angle),
+          0,
+          radius * Math.sin(angle),
+          0,1,0,
+          ...color,
+          0,0
+        );
+      }
+
+      for (let i = 0; i < segments; i++) {
+        if (i % 12 === 11) continue;
+
+        const a = i * 2 * Math.PI / segments;
+        const b = (i + 1) * 2 * Math.PI / segments;
+
+        vertex(inner, a);
+        vertex(outer, a);
+        vertex(outer, b);
+
+        vertex(inner, a);
+        vertex(outer, b);
+        vertex(inner, b);
+      }
+      return new Float32Array(out);
+    }
+    
     const program = createProgram(gl, vertexSource, fragmentSource);
 
     const cubeData = makeCube();
     const crystalData = makeCrystal();
-    const data = new Float32Array([...cubeData, ...crystalData]);
+    const ringData = makeRing();
+    
+    const data = new Float32Array([
+    ...cubeData,
+    ...crystalData,
+    ...ringData
+  ]);
+
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -198,6 +259,7 @@ const fragmentSource = `#version 300 es
     const uSpecStrength = gl.getUniformLocation(program, "u_specStrength");
     const uTexture = gl.getUniformLocation(program, "u_texture");
     const uUseTexture = gl.getUniformLocation(program, "u_useTexture");
+    const uEnergy = gl.getUniformLocation(program, "u_energy");
 
     const texture = gl.createTexture();
     const size = 32;
@@ -321,6 +383,10 @@ const fragmentSource = `#version 300 es
         multiply(rotationX(angleX), rotationY(angleY))
     );
     const PV = multiply(P, V);
+    const baseModel = multiply(
+      translation(0,-1.0,0),
+      scaling(1.8,0.2,1.8)
+    );
     const pedestalModel = multiply(
     translation(0,-0.75,0),
     scaling(1.5,0.3,1.5)
@@ -331,8 +397,16 @@ const crystalModel = multiply(
     translation(0,floatHeight,0),
     rotationY(crystalAngle)
 );
+const ringModel = multiply(
+  translation(0,floatHeight,0),
+  multiply(
+    rotationY(-animationTime * 0.8),
+    rotationX(0.3)
+  )
+);
       
       gl.useProgram(program);
+      gl.uniform1i(uEnergy, 0);
       gl.uniform3f(uLight, 0.5, 0.7, 1.0);
       gl.uniform3f(
         uViewPos,
@@ -351,6 +425,16 @@ const crystalModel = multiply(
       gl.uniform1i(uUseTexture, 1);
       gl.uniform1f(uShininess, 8.0);
       gl.uniform1f(uSpecStrength, 0.10);
+
+      gl.uniform1i(uUseTexture, 0);
+      gl.uniform1f(uShininess, 8.0);
+      gl.uniform1f(uSpecStrength, 0.10);
+      
+      gl.uniformMatrix4fv(uMVP, false, multiply(PV, baseModel));
+      gl.uniformMatrix4fv(uModel, false, baseModel);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+      
+      gl.uniform1i(uUseTexture, 1);
       
       gl.uniformMatrix4fv(uMVP, false, multiply(PV, pedestalModel));
       gl.uniformMatrix4fv(uModel, false, pedestalModel);
@@ -363,6 +447,21 @@ const crystalModel = multiply(
       gl.uniformMatrix4fv(uMVP, false, multiply(PV, crystalModel));
       gl.uniformMatrix4fv(uModel, false, crystalModel);
       gl.drawArrays(gl.TRIANGLES, 36, 24);
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.depthMask(false);
+
+      gl.uniform1i(uEnergy, 1);
+
+      gl.uniformMatrix4fv(uMVP, false, multiply(PV, ringModel));
+      gl.uniformMatrix4fv(uModel, false, ringModel);
+
+      gl.drawArrays(gl.TRIANGLES, 60, ringData.length / 11);
+
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.uniform1i(uEnergy, 0);
 
       requestAnimationFrame(frame);
     }
