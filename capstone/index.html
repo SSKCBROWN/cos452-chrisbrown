@@ -236,6 +236,7 @@ const fragmentSource = `#version 300 es
     // ---- interaction state ----
     let angleX = 0.35, angleY = 0.6;
     let crystalAngle = 0;
+    let animationTime = 0;    
     let cameraDistance = 4.5;
     let last = null;
 
@@ -293,7 +294,8 @@ const fragmentSource = `#version 300 es
 
       if (!paused) {
         crystalAngle += 0.5 * dt;
-    }
+        animationTime += dt;
+      }
 
       if (keys["ArrowLeft"]) angleY -= 1.5 * dt;
       if (keys["ArrowRight"]) angleY += 1.5 * dt;
@@ -324,8 +326,9 @@ const fragmentSource = `#version 300 es
     scaling(1.5,0.3,1.5)
 );
 
+const floatHeight = 0.5 + Math.sin(animationTime * 1.5) * 0.15;
 const crystalModel = multiply(
-    translation(0,0.5,0),
+    translation(0,floatHeight,0),
     rotationY(crystalAngle)
 );
       
